@@ -567,6 +567,9 @@ mod tests {
 
         let required = [
             "xenomai/review-core.md",
+            "xenomai/maintainers/dovetail-arch.md",
+            "xenomai/maintainers/dovetail-drivers.md",
+            "xenomai/maintainers/dovetail-pipeline.md",
             "xenomai/maintainers/general.md",
             // The Linux guides the layered workflow includes.
             "kernel/severity.md",
