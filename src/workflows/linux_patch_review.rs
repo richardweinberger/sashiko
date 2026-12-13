@@ -56,6 +56,10 @@ pub struct LinuxPatchReviewState {
     pub cheap_mode: bool,
     /// Caller-supplied instructions appended to the shared system prompt.
     pub custom_prompt: Option<String>,
+    /// Rendered `<project_review_guidelines>` block of a project that layers
+    /// its own rules on this workflow, or empty. Empty for Linux itself, which
+    /// keeps its system prompt unchanged.
+    pub project_overlay: String,
     /// Rendered `<code_notes>` block for the system prompt, or empty.
     pub code_notes: String,
     /// Rendered `<maintainer_notes>` block for the system prompt, or empty.
@@ -402,7 +406,7 @@ If tool output is truncated, page only if directly relevant to your active conce
 <global_review_guidelines>
 The following documents and any accompanying <maintainer_notes> blocks contain the technical patterns, architectural rules, and subsystem-specific guidelines that you MUST adhere to during your review. Any accompanying <code_notes> blocks provide reference background notes generated from a fixed kernel snapshot to help you understand surrounding subsystem contracts, callers, and known pitfalls. However, <code_notes> are NOT a source of truth for the patch under review—that snapshot may be stale or may already incorporate the target commit's own buggy code. The repository source code at Target Commit SHA (and Baseline SHA) is always authoritative: actively check modified functions, structs, locks, lifecycle transitions, and API calls against the invariants described in <maintainer_notes> and <code_notes>, but NEVER use a <code_notes> entry to justify, excuse, or dismiss a suspected defect in the patch under review.
 @includes
-</global_review_guidelines>{{maintainer_notes}}{{code_notes}}
+</global_review_guidelines>{{project_overlay}}{{maintainer_notes}}{{code_notes}}
 
 === Active Git Metadata ===
 Target Commit SHA: {{target_commit_sha}}
@@ -419,6 +423,9 @@ Target Commit:
     })
     .with_var("baseline_sha", |s: &LinuxPatchReviewState| {
         s.baseline_sha.clone()
+    })
+    .with_var("project_overlay", |s: &LinuxPatchReviewState| {
+        s.project_overlay.clone()
     })
     .with_var("code_notes", |s: &LinuxPatchReviewState| s.code_notes.clone())
     .with_var("maintainer_notes", |s: &LinuxPatchReviewState| {
@@ -5874,6 +5881,30 @@ mod tests {
             rendered.contains("<code_notes> are NOT a source of truth"),
             "system prompt must subordinate code_notes to the repository code"
         );
+    }
+
+    #[test]
+    fn test_project_overlay_renders_between_guidelines_and_notes() {
+        let plain = linux_system_prompt(true).render_for_log(&LinuxPatchReviewState {
+            maintainer_notes: "\n\n<maintainer_notes>M</maintainer_notes>".to_string(),
+            ..Default::default()
+        });
+        assert!(
+            plain.contains("</global_review_guidelines>\n\n<maintainer_notes>M"),
+            "an empty overlay must leave the Linux system prompt unchanged"
+        );
+
+        let overlay = "\n\n<project_review_guidelines>P</project_review_guidelines>";
+        let layered = linux_system_prompt(true).render_for_log(&LinuxPatchReviewState {
+            project_overlay: overlay.to_string(),
+            maintainer_notes: "\n\n<maintainer_notes>M</maintainer_notes>".to_string(),
+            ..Default::default()
+        });
+        assert_eq!(layered.replacen(overlay, "", 1), plain);
+        let guidelines = layered.find("</global_review_guidelines>").unwrap();
+        let p = layered.find("<project_review_guidelines>P").unwrap();
+        let m = layered.find("<maintainer_notes>M").unwrap();
+        assert!(guidelines < p && p < m);
     }
 
     #[tokio::test]

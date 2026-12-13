@@ -158,11 +158,17 @@ async fn select_code_notes(
 
 /// Selects the maintainer notes that apply to a patch, by the files and
 /// identifiers its diff touches, and renders their prompt block.
-fn select_maintainer_notes(prompts_dir: &std::path::Path, diff: &str) -> String {
+///
+/// Notes come from every directory in `prompts_dirs`, in that order, so a
+/// project layered on another one gets the notes of both.
+fn select_maintainer_notes(prompts_dirs: &[&std::path::Path], diff: &str) -> String {
     use crate::notes::maintainer_notes::{
         diff_identifiers_all, load_maintainer_notes, render_maintainer_notes,
     };
-    let notes = load_maintainer_notes(prompts_dir);
+    let notes: Vec<_> = prompts_dirs
+        .iter()
+        .flat_map(|dir| load_maintainer_notes(dir))
+        .collect();
     if notes.is_empty() {
         return String::new();
     }
@@ -179,6 +185,28 @@ fn select_maintainer_notes(prompts_dir: &std::path::Path, diff: &str) -> String 
         selected.iter().map(|n| n.name.as_str()).collect::<Vec<_>>()
     );
     render_maintainer_notes(&selected)
+}
+
+/// The always-loaded guide of a prompt overlay directory.
+const OVERLAY_CORE_GUIDE: &str = "review-core.md";
+
+/// Renders the `<project_review_guidelines>` block of a prompt overlay.
+///
+/// A missing or empty guide is an error: without it the review would run as
+/// a plain review of the base project and report its result as if the
+/// project rules had been applied.
+fn render_project_overlay(overlay_dir: &std::path::Path) -> Result<String> {
+    let path = overlay_dir.join(OVERLAY_CORE_GUIDE);
+    let text = std::fs::read_to_string(&path).map_err(|err| {
+        anyhow::anyhow!("cannot read the project guide {}: {err}", path.display())
+    })?;
+    if text.trim().is_empty() {
+        anyhow::bail!("the project guide {} is empty", path.display());
+    }
+    Ok(format!(
+        "\n\n<project_review_guidelines>\nThe patch under review belongs to a project that builds on the guidelines above. The rules below refine them and take precedence where they conflict.\n\n{}\n</project_review_guidelines>",
+        text.trim()
+    ))
 }
 
 #[derive(Clone, Debug)]
@@ -236,12 +264,35 @@ pub struct WorkerResult {
 }
 
 pub struct PromptRegistry {
+    /// The directory every `@include` of the workflow resolves against.
     pub base_dir: PathBuf,
+    /// The prompt directory of a project layered on the one in `base_dir`:
+    /// its core guide and maintainer notes are added to the base project's.
+    pub overlay_dir: Option<PathBuf>,
 }
 
 impl PromptRegistry {
     pub fn new(base_dir: PathBuf) -> Self {
-        Self { base_dir }
+        Self {
+            base_dir,
+            overlay_dir: None,
+        }
+    }
+
+    /// A registry that runs the workflow of `base_dir` with the rules of
+    /// `overlay_dir` on top.
+    pub fn with_overlay(base_dir: PathBuf, overlay_dir: PathBuf) -> Self {
+        Self {
+            base_dir,
+            overlay_dir: Some(overlay_dir),
+        }
+    }
+
+    /// The directories maintainer notes are selected from, base first.
+    fn note_dirs(&self) -> Vec<&std::path::Path> {
+        std::iter::once(self.base_dir.as_path())
+            .chain(self.overlay_dir.as_deref())
+            .collect()
     }
 }
 
@@ -462,7 +513,14 @@ impl Worker {
             String::new()
         };
         let maintainer_notes =
-            select_maintainer_notes(&self.prompts.base_dir, &target_commit_diff_only);
+            select_maintainer_notes(&self.prompts.note_dirs(), &target_commit_diff_only);
+        let project_overlay = self
+            .prompts
+            .overlay_dir
+            .as_deref()
+            .map(render_project_overlay)
+            .transpose()?
+            .unwrap_or_default();
         let kernel_threat_model = if self.project == ProjectId::Linux {
             crate::threat_model::KernelThreatModel::load(worktree_path).await
         } else {
@@ -495,6 +553,7 @@ impl Worker {
             manual_stages: self.stages.clone(),
             cheap_mode: self.cheap,
             custom_prompt: self.custom_prompt.clone(),
+            project_overlay,
             code_notes,
             maintainer_notes,
             kernel_threat_model,
@@ -1032,12 +1091,71 @@ mod tests {
                 "diff --git a/samples/demo/src/main.c b/samples/demo/src/main.c\n@@ -0,0 +1 @@\n+const void *dev = {expression};\n"
             );
             assert!(
-                select_maintainer_notes(&prompts, &diff).contains(marker),
+                select_maintainer_notes(&[prompts.as_path()], &diff).contains(marker),
                 "{expression}"
             );
         }
         let unrelated = "diff --git a/samples/demo/src/main.c b/samples/demo/src/main.c\n@@ -0,0 +1 @@\n+int answer = 42;\n";
-        assert!(!select_maintainer_notes(&prompts, unrelated).contains(marker));
+        assert!(!select_maintainer_notes(&[prompts.as_path()], unrelated).contains(marker));
+    }
+
+    fn write_note(dir: &std::path::Path, name: &str, title: &str, path: &str) {
+        let notes = dir.join("maintainers");
+        std::fs::create_dir_all(&notes).unwrap();
+        std::fs::write(
+            notes.join(name),
+            format!("+++\ntitle = \"{title}\"\npaths = [\"{path}\"]\n+++\n- rule of {title}\n"),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn maintainer_notes_come_from_base_and_overlay() {
+        let base = tempfile::tempdir().unwrap();
+        let overlay = tempfile::tempdir().unwrap();
+        write_note(
+            base.path(),
+            "irqchip.md",
+            "Base Irqchip",
+            "drivers/irqchip/",
+        );
+        write_note(
+            overlay.path(),
+            "pipeline.md",
+            "Overlay Pipeline",
+            "drivers/irqchip/",
+        );
+        write_note(overlay.path(), "other.md", "Overlay Other", "lib/");
+        let registry =
+            PromptRegistry::with_overlay(base.path().to_path_buf(), overlay.path().to_path_buf());
+        let diff = "diff --git a/drivers/irqchip/irq-gic.c b/drivers/irqchip/irq-gic.c\n@@ -0,0 +1 @@\n+int x;\n";
+
+        let rendered = select_maintainer_notes(&registry.note_dirs(), diff);
+        let base_at = rendered.find("subsystem=\"Base Irqchip\"").unwrap();
+        let overlay_at = rendered.find("subsystem=\"Overlay Pipeline\"").unwrap();
+        assert!(base_at < overlay_at, "base notes render first: {rendered}");
+        assert!(!rendered.contains("Overlay Other"));
+        assert_eq!(rendered.matches("<maintainer_notes>").count(), 1);
+
+        let plain = PromptRegistry::new(base.path().to_path_buf());
+        let rendered = select_maintainer_notes(&plain.note_dirs(), diff);
+        assert!(rendered.contains("Base Irqchip") && !rendered.contains("Overlay"));
+    }
+
+    #[test]
+    fn project_overlay_wraps_the_core_guide() {
+        let overlay = tempfile::tempdir().unwrap();
+        assert!(render_project_overlay(overlay.path()).is_err());
+        std::fs::write(overlay.path().join(OVERLAY_CORE_GUIDE), " \n").unwrap();
+        assert!(render_project_overlay(overlay.path()).is_err());
+        std::fs::write(
+            overlay.path().join(OVERLAY_CORE_GUIDE),
+            "\n# Core\n\n- rule\n",
+        )
+        .unwrap();
+        let rendered = render_project_overlay(overlay.path()).unwrap();
+        assert!(rendered.starts_with("\n\n<project_review_guidelines>\n"));
+        assert!(rendered.ends_with("# Core\n\n- rule\n</project_review_guidelines>"));
     }
 
     #[test]
