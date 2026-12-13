@@ -1261,6 +1261,7 @@ fn is_non_linux_project_url(url: &str) -> bool {
         || lower.contains("e2fsprogs")
         || lower.contains("llvm-project")
         || lower.contains("binutils-gdb")
+        || lower.contains("/xenomai/")
         || lower.contains("sashiko")
 }
 

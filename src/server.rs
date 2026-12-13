@@ -948,7 +948,8 @@ fn release_tag_display_label(project: crate::project::ProjectId, tag: &str) -> O
             let (major, minor, patch) = parse_three_part_version(rest)?;
             (patch == "0").then(|| format!("gcc-{major}.{minor}.{patch}"))
         }
-        ProjectId::Qemu | ProjectId::Zephyr => {
+        // Xenomai 3 tags `v3.3` and `v3.3.1`; only the former opens a series.
+        ProjectId::Qemu | ProjectId::Zephyr | ProjectId::Xenomai => {
             let rest = tag.strip_prefix('v')?;
             let matches = is_two_part_version(rest)
                 || parse_three_part_version(rest).is_some_and(|(_, _, patch)| patch == "0");
@@ -12038,6 +12039,18 @@ F:	net/
             Some("v4.3.0")
         );
         assert_eq!(release_tag_display_label(ProjectId::Zephyr, "v4.3.1"), None);
+        assert_eq!(
+            release_tag_display_label(ProjectId::Xenomai, "v3.3").as_deref(),
+            Some("v3.3")
+        );
+        assert_eq!(
+            release_tag_display_label(ProjectId::Xenomai, "v3.3.1"),
+            None
+        );
+        assert_eq!(
+            release_tag_display_label(ProjectId::Xenomai, "v7.3-dovetail2-rebase"),
+            None
+        );
         assert_eq!(
             release_tag_display_label(ProjectId::E2fsprogs, "v1.47.2").as_deref(),
             Some("v1.47.2")

@@ -46,6 +46,7 @@ pub enum ProjectId {
     Llvm,
     #[serde(rename = "binutils-gdb")]
     BinutilsGdb,
+    Xenomai,
 }
 
 impl ProjectId {
@@ -61,6 +62,7 @@ impl ProjectId {
             ProjectId::E2fsprogs => "e2fsprogs",
             ProjectId::Llvm => "llvm",
             ProjectId::BinutilsGdb => "binutils-gdb",
+            ProjectId::Xenomai => "xenomai",
         }
     }
 
@@ -75,6 +77,7 @@ impl ProjectId {
             ProjectId::E2fsprogs => "e2fsprogs",
             ProjectId::Llvm => "LLVM",
             ProjectId::BinutilsGdb => "binutils-gdb",
+            ProjectId::Xenomai => "Xenomai",
         }
     }
 
@@ -85,7 +88,8 @@ impl ProjectId {
             | ProjectId::Gcc
             | ProjectId::Qemu
             | ProjectId::E2fsprogs
-            | ProjectId::BinutilsGdb => "master",
+            | ProjectId::BinutilsGdb
+            | ProjectId::Xenomai => "master",
             ProjectId::Sashiko | ProjectId::Zephyr | ProjectId::Llvm => "main",
         }
     }
@@ -118,6 +122,9 @@ impl ProjectId {
                     || url.contains("llvm.org/git/llvm")
             }
             ProjectId::BinutilsGdb => url.contains("binutils-gdb"),
+            // Every tree of the ecosystem lives in the Xenomai group on
+            // GitLab or in its mirror on source.denx.de.
+            ProjectId::Xenomai => url.contains("gitlab.com/xenomai/") || url.contains("/xenomai/"),
         }
     }
 
@@ -140,6 +147,7 @@ impl ProjectId {
             ProjectId::E2fsprogs => "e2fsprogs",
             ProjectId::Llvm => "llvm",
             ProjectId::BinutilsGdb => "binutils-gdb",
+            ProjectId::Xenomai => "xenomai",
         }
     }
 
@@ -149,9 +157,11 @@ impl ProjectId {
     ///
     /// Workflow includes resolve against this directory, and the project's own
     /// [`ProjectId::prompt_dir`] becomes an overlay: its core guide and its
-    /// maintainer notes are added to the base project's.
+    /// maintainer notes are added to the base project's. Most Xenomai trees are
+    /// Linux kernel trees, so Xenomai runs the Linux review and refines it.
     pub fn base_prompt_dir(self) -> Option<&'static str> {
         match self {
+            ProjectId::Xenomai => Some(ProjectId::Linux.prompt_dir()),
             ProjectId::Linux
             | ProjectId::Sashiko
             | ProjectId::Gcc
@@ -176,7 +186,8 @@ impl ProjectId {
             | ProjectId::Zephyr
             | ProjectId::E2fsprogs
             | ProjectId::Llvm
-            | ProjectId::BinutilsGdb => false,
+            | ProjectId::BinutilsGdb
+            | ProjectId::Xenomai => false,
         }
     }
 
@@ -197,7 +208,8 @@ impl ProjectId {
             | ProjectId::Zephyr
             | ProjectId::E2fsprogs
             | ProjectId::Llvm
-            | ProjectId::BinutilsGdb => crate::authority::TrustedBots(&[]),
+            | ProjectId::BinutilsGdb
+            | ProjectId::Xenomai => crate::authority::TrustedBots(&[]),
         }
     }
 
@@ -213,6 +225,7 @@ impl ProjectId {
             ProjectId::E2fsprogs => "projects/e2fsprogs/mailing_lists.toml",
             ProjectId::Llvm => "projects/llvm/mailing_lists.toml",
             ProjectId::BinutilsGdb => "projects/binutils-gdb/mailing_lists.toml",
+            ProjectId::Xenomai => "projects/xenomai/mailing_lists.toml",
         }
     }
 
@@ -228,6 +241,7 @@ impl ProjectId {
             ProjectId::E2fsprogs => "projects/e2fsprogs/bugs_access.toml",
             ProjectId::Llvm => "projects/llvm/bugs_access.toml",
             ProjectId::BinutilsGdb => "projects/binutils-gdb/bugs_access.toml",
+            ProjectId::Xenomai => "projects/xenomai/bugs_access.toml",
         }
     }
 
@@ -270,6 +284,12 @@ impl ProjectId {
             ProjectId::BinutilsGdb => Upstream {
                 url: "https://sourceware.org/git/binutils-gdb.git",
                 seed: Seed::Mirror("https://github.com/gnutools/binutils-gdb.git"),
+            },
+            // Xenomai is several trees. A process reviews one, and the
+            // Xenomai 3 tree is the one named after the project.
+            ProjectId::Xenomai => Upstream {
+                url: "https://gitlab.com/Xenomai/xenomai3/xenomai.git",
+                seed: Seed::None,
             },
         }
     }
@@ -320,6 +340,7 @@ impl FromStr for ProjectId {
             "e2fsprogs" => Ok(ProjectId::E2fsprogs),
             "llvm" => Ok(ProjectId::Llvm),
             "binutils-gdb" => Ok(ProjectId::BinutilsGdb),
+            "xenomai" => Ok(ProjectId::Xenomai),
             _ => Err(UnknownProject(s.to_string())),
         }
     }
@@ -362,6 +383,7 @@ impl ProjectId {
         ProjectId::E2fsprogs,
         ProjectId::Llvm,
         ProjectId::BinutilsGdb,
+        ProjectId::Xenomai,
     ];
 }
 
@@ -400,10 +422,11 @@ mod tests {
                 | ProjectId::Zephyr
                 | ProjectId::E2fsprogs
                 | ProjectId::Llvm
-                | ProjectId::BinutilsGdb => {}
+                | ProjectId::BinutilsGdb
+                | ProjectId::Xenomai => {}
             }
         }
-        assert_eq!(ProjectId::ALL.len(), 8);
+        assert_eq!(ProjectId::ALL.len(), 9);
     }
 
     #[test]
@@ -424,6 +447,7 @@ mod tests {
         assert_eq!(ProjectId::E2fsprogs.display_name(), "e2fsprogs");
         assert_eq!(ProjectId::Llvm.display_name(), "LLVM");
         assert_eq!(ProjectId::BinutilsGdb.display_name(), "binutils-gdb");
+        assert_eq!(ProjectId::Xenomai.display_name(), "Xenomai");
     }
 
     #[test]
@@ -483,6 +507,35 @@ mod tests {
         assert_eq!(ProjectId::Sashiko.prompt_dir(), "sashiko");
         assert_eq!(ProjectId::Qemu.prompt_dir(), "qemu");
         assert_eq!(ProjectId::Zephyr.prompt_dir(), "zephyr");
+    }
+
+    #[test]
+    fn test_only_xenomai_layers_on_another_project() {
+        for project in ProjectId::ALL {
+            let expected = (*project == ProjectId::Xenomai).then_some("kernel");
+            assert_eq!(project.base_prompt_dir(), expected, "{project}");
+            assert_ne!(
+                project.base_prompt_dir(),
+                Some(project.prompt_dir()),
+                "{project}: a project cannot be its own base"
+            );
+        }
+    }
+
+    #[test]
+    fn test_xenomai_urls_match_every_tree() {
+        for url in [
+            "https://gitlab.com/Xenomai/linux-dovetail.git",
+            "https://gitlab.com/Xenomai/xenomai4/linux-evl.git",
+            "https://gitlab.com/Xenomai/xenomai3/xenomai.git",
+            "git@gitlab.com:Xenomai/xenomai4/libevl.git",
+            "https://source.denx.de/Xenomai/xenomai.git",
+        ] {
+            assert!(ProjectId::Xenomai.matches_upstream_url(url), "{url}");
+        }
+        assert!(!ProjectId::Xenomai.matches_upstream_url(
+            "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
+        ));
     }
 
     #[test]

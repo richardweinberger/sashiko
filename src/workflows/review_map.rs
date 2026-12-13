@@ -279,7 +279,7 @@ fn static_stage_guides(project: ProjectId, stage_name: &str) -> Vec<String> {
     let mut guides = Vec::new();
     if stage_name == linux_patch_review::COMBINED_ANALYSIS_STAGE_NAME {
         let all_defs = match project {
-            ProjectId::Linux => linux_patch_review::ANALYSIS_STAGES,
+            ProjectId::Linux | ProjectId::Xenomai => linux_patch_review::ANALYSIS_STAGES,
             ProjectId::Sashiko => sashiko_patch_review::ANALYSIS_STAGES,
             ProjectId::Gcc => gcc_patch_review::ANALYSIS_STAGES,
             ProjectId::Qemu => qemu_patch_review::ANALYSIS_STAGES,
@@ -299,7 +299,9 @@ fn static_stage_guides(project: ProjectId, stage_name: &str) -> Vec<String> {
         return guides;
     }
     let analysis_def = match project {
-        ProjectId::Linux => linux_patch_review::analysis_stage_by_name(stage_name),
+        ProjectId::Linux | ProjectId::Xenomai => {
+            linux_patch_review::analysis_stage_by_name(stage_name)
+        }
         ProjectId::Sashiko => sashiko_patch_review::analysis_stage_by_name(stage_name),
         ProjectId::Gcc => gcc_patch_review::analysis_stage_by_name(stage_name),
         ProjectId::Qemu => qemu_patch_review::analysis_stage_by_name(stage_name),
@@ -330,6 +332,7 @@ fn static_stage_guides(project: ProjectId, stage_name: &str) -> Vec<String> {
         }
         "report" => match project {
             ProjectId::Linux
+            | ProjectId::Xenomai
             | ProjectId::Gcc
             | ProjectId::E2fsprogs
             | ProjectId::Llvm
@@ -388,7 +391,7 @@ fn build_prompts_manifest(
     stage_runs: &[StageRunRecord],
 ) -> Value {
     let base: Vec<String> = match project {
-        ProjectId::Linux => vec![
+        ProjectId::Linux | ProjectId::Xenomai => vec![
             "false-positive-guide.md".to_string(),
             "severity.md".to_string(),
         ],

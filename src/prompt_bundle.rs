@@ -189,6 +189,9 @@ pub fn severity_guide(project: ProjectId) -> &'static str {
         ProjectId::E2fsprogs => e2fsprogs_severity_guide(),
         ProjectId::Llvm => llvm_severity_guide(),
         ProjectId::BinutilsGdb => binutils_gdb_severity_guide(),
+        // Xenomai runs the Linux review, whose verification stages include
+        // the kernel guide; its own core guide only refines the levels.
+        ProjectId::Xenomai => kernel_severity_guide(),
     }
 }
 
@@ -552,6 +555,31 @@ mod tests {
             assert!(
                 PROMPT_BUNDLE_FILES.iter().any(|(p, _)| *p == path),
                 "missing LLVM framing file in bundle: {path}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_xenomai_prompt_bundle_integrity() {
+        // Xenomai reviews with the kernel severity guide: its verification
+        // stages are the Linux ones and include it from the base directory.
+        assert_eq!(severity_guide(ProjectId::Xenomai), kernel_severity_guide());
+
+        let required = [
+            "xenomai/review-core.md",
+            "xenomai/maintainers/general.md",
+            // The Linux guides the layered workflow includes.
+            "kernel/severity.md",
+            "kernel/false-positive-guide.md",
+            "kernel/inline-template.md",
+            "kernel/callstack.md",
+            "kernel/locking.md",
+            "kernel/performance.md",
+        ];
+        for path in required {
+            assert!(
+                PROMPT_BUNDLE_FILES.iter().any(|(p, _)| *p == path),
+                "missing file for the xenomai project in bundle: {path}"
             );
         }
     }

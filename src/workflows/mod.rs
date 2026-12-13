@@ -38,7 +38,7 @@ pub mod zephyr_patch_review;
 /// Returns the short UI label for a review stage belonging to `project`.
 pub fn stage_short_label(project: ProjectId, stage: &str) -> Option<&'static str> {
     match project {
-        ProjectId::Linux => linux_patch_review::stage_short_label(stage),
+        ProjectId::Linux | ProjectId::Xenomai => linux_patch_review::stage_short_label(stage),
         ProjectId::Sashiko => sashiko_patch_review::stage_short_label(stage),
         ProjectId::Gcc => gcc_patch_review::stage_short_label(stage),
         ProjectId::Qemu => qemu_patch_review::stage_short_label(stage),
@@ -53,7 +53,7 @@ pub fn stage_short_label(project: ProjectId, stage: &str) -> Option<&'static str
 /// when dynamic planning has not yet narrowed the fan-out.
 pub fn default_stage_count(project: ProjectId) -> usize {
     match project {
-        ProjectId::Linux => {
+        ProjectId::Linux | ProjectId::Xenomai => {
             linux_patch_review::ANALYSIS_STAGES.len()
                 + linux_patch_review::CONSOLIDATION_STAGES.len()
         }
@@ -102,7 +102,7 @@ pub fn is_counted_stage(project: ProjectId, name: &str) -> bool {
 pub fn planned_stages_from(project: ProjectId, stage_names: &[&'static str]) -> Vec<String> {
     type StageLookup = fn(&str) -> Option<&'static linux_patch_review::AnalysisStage>;
     let (lookup, consolidation, prior_feedback): (StageLookup, _, _) = match project {
-        ProjectId::Linux => (
+        ProjectId::Linux | ProjectId::Xenomai => (
             linux_patch_review::analysis_stage_by_name,
             linux_patch_review::CONSOLIDATION_STAGES,
             true,

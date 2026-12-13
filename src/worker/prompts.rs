@@ -483,6 +483,7 @@ impl Worker {
 
         let follow_up_series_context = match self.project {
             ProjectId::Linux
+            | ProjectId::Xenomai
             | ProjectId::Gcc
             | ProjectId::Qemu
             | ProjectId::Zephyr
@@ -521,7 +522,9 @@ impl Worker {
             .map(render_project_overlay)
             .transpose()?
             .unwrap_or_default();
-        let kernel_threat_model = if self.project == ProjectId::Linux {
+        // Dovetail and EVL trees are kernel trees and carry the document; the
+        // loader yields nothing for the Xenomai trees that are not.
+        let kernel_threat_model = if matches!(self.project, ProjectId::Linux | ProjectId::Xenomai) {
             crate::threat_model::KernelThreatModel::load(worktree_path).await
         } else {
             None
@@ -589,13 +592,14 @@ impl Worker {
             fixes: String::new(),
             fixes_analysis,
             review_date: chrono::Utc::now().format("%A, %B %d, %Y").to_string(),
-            swarm_board: (self.project == ProjectId::Linux && !self.cheap)
+            swarm_board: (matches!(self.project, ProjectId::Linux | ProjectId::Xenomai)
+                && !self.cheap)
                 .then(|| Arc::new(crate::toolbox::swarm_board::SwarmBoard::new())),
         };
 
         if self.global_history.is_empty() {
             let sys_template = match self.project {
-                ProjectId::Linux => linux_system_prompt(true),
+                ProjectId::Linux | ProjectId::Xenomai => linux_system_prompt(true),
                 ProjectId::Sashiko => sashiko_system_prompt(true),
                 ProjectId::Gcc => gcc_system_prompt(true),
                 ProjectId::Qemu => qemu_system_prompt(true),
@@ -616,7 +620,7 @@ impl Worker {
         }
 
         let workflow = match self.project {
-            ProjectId::Linux => build_linux_patch_review_workflow_with_effort(
+            ProjectId::Linux | ProjectId::Xenomai => build_linux_patch_review_workflow_with_effort(
                 self.max_interactions,
                 self.temperature,
                 self.effort,

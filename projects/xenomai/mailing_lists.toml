@@ -1,0 +1,16 @@
+# Per-mailing-list configuration for Xenomai (--project xenomai).
+# Patches for every tree of the ecosystem (Dovetail, the EVL core, Xenomai 3
+# and libevl) go to xenomai@lists.linux.dev. This initial support covers local
+# review only, so the list is not tracked and nothing is mailed.
+
+[defaults]
+track = false
+embargo_hours = 0
+reply_to = []
+positive_review = "none"
+mute_all = true
+cc = []
+ignored_emails = []
+
+["xenomai@lists.linux.dev"]
+reply_to = []

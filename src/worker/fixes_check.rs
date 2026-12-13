@@ -1503,7 +1503,11 @@ pub async fn analyze_fixes_for_commit(
     // no proactive trailer checks (such as GCC).
     if !matches!(
         project,
-        ProjectId::Linux | ProjectId::Sashiko | ProjectId::Qemu | ProjectId::E2fsprogs
+        ProjectId::Linux
+            | ProjectId::Sashiko
+            | ProjectId::Qemu
+            | ProjectId::E2fsprogs
+            | ProjectId::Xenomai
     ) {
         return analysis;
     }
