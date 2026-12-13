@@ -570,7 +570,10 @@ mod tests {
             "xenomai/maintainers/dovetail-arch.md",
             "xenomai/maintainers/dovetail-drivers.md",
             "xenomai/maintainers/dovetail-pipeline.md",
+            "xenomai/maintainers/evl-core.md",
+            "xenomai/maintainers/evl-drivers.md",
             "xenomai/maintainers/general.md",
+            "xenomai/maintainers/libevl.md",
             // The Linux guides the layered workflow includes.
             "kernel/severity.md",
             "kernel/false-positive-guide.md",
