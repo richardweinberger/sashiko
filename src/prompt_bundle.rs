@@ -567,6 +567,9 @@ mod tests {
 
         let required = [
             "xenomai/review-core.md",
+            "xenomai/maintainers/cobalt-abi.md",
+            "xenomai/maintainers/cobalt-core.md",
+            "xenomai/maintainers/cobalt-rtdm.md",
             "xenomai/maintainers/dovetail-arch.md",
             "xenomai/maintainers/dovetail-drivers.md",
             "xenomai/maintainers/dovetail-pipeline.md",
@@ -574,6 +577,7 @@ mod tests {
             "xenomai/maintainers/evl-drivers.md",
             "xenomai/maintainers/general.md",
             "xenomai/maintainers/libevl.md",
+            "xenomai/maintainers/prepare-kernel.md",
             // The Linux guides the layered workflow includes.
             "kernel/severity.md",
             "kernel/false-positive-guide.md",
