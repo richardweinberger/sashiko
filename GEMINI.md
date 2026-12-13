@@ -75,7 +75,7 @@ Sashiko reviews changes to its own repository using the `--project sashiko` prof
 - `api.rs`: Shared HTTP protocol request/response types (unconditional).
 - `server.rs`: Axum HTTP API server handlers (`#[cfg(feature = "server")]`).
 - `settings.rs`: Application settings and ACL configuration.
-- `project.rs` & `prompt_bundle.rs`: Target project profiles (`linux`, `sashiko`, `gcc`, `qemu`, `zephyr`, `e2fsprogs`, `llvm`, `binutils-gdb`) and prompt bundle loading.
+- `project.rs` & `prompt_bundle.rs`: Target project profiles (`linux`, `sashiko`, `gcc`, `qemu`, `zephyr`, `e2fsprogs`, `llvm`, `binutils-gdb`, `xenomai`) and prompt bundle loading.
 - `events.rs`, `metrics.rs`, `logging.rs`, `compression.rs`, `utils.rs`: Internal event bus, metrics, logging, and utilities.
 
 ## Cargo Feature Profiles
@@ -94,8 +94,9 @@ Sashiko reviews changes to its own repository using the `--project sashiko` prof
 - `projects/e2fsprogs/prompts/`: The e2fsprogs review prompts (`--project e2fsprogs`): review procedures (`*.md`), maintainer notes (`maintainers/`), and code notes profile (`notes/`).
 - `projects/llvm/prompts/`: LLVM/clang review prompts (`--project llvm`): review procedures (`*.md`) and maintainer notes (`maintainers/`); generated code notes (`notes/`) are not produced yet.
 - `projects/binutils-gdb/prompts/`: binutils and GDB review prompts (`--project binutils-gdb`): review procedures (`*.md`) and maintainer notes for bfd, opcodes, gas, ld, binutils, gdb, gdbserver and sim.
+- `projects/xenomai/prompts/`: Xenomai review prompts (`--project xenomai`), an overlay on the Linux prompts rather than a full set: `review-core.md` is added to the Linux system prompt, and the maintainer notes for Dovetail, the EVL core, Xenomai 3 (Cobalt, RTDM, libcobalt, copperplate) and libevl are selected next to the Linux ones. See `docs/xenomai-review.md` and `designs/DESIGN_XENOMAI_REVIEW.md`.
 - `static/`: Web UI assets (`static/index.html`, images).
-- `docs/`: User and operator documentation (`configuration.md`, `daemon.md`, `sashiko-cli.md`, `llm-providers.md`, `benchmarking.md`, `zephyr-review.md`, forge setup guides).
+- `docs/`: User and operator documentation (`configuration.md`, `daemon.md`, `sashiko-cli.md`, `llm-providers.md`, `benchmarking.md`, `zephyr-review.md`, `xenomai-review.md`, forge setup guides).
 - `designs/`: Architecture and design documents.
 
 # Benchmarking
