@@ -681,7 +681,15 @@ async fn review_single_patch(
             tools.set_virtual_head(sha.clone());
         }
 
-        let prompts = PromptRegistry::new(options.prompts.clone());
+        // The first call installs the prompt bundle, which writes many files.
+        let project = options.project;
+        let base_prompts =
+            tokio::task::spawn_blocking(move || crate::prompt_bundle::base_prompts_path(project))
+                .await??;
+        let prompts = match base_prompts {
+            Some(base) => PromptRegistry::with_overlay(base, options.prompts.clone()),
+            None => PromptRegistry::new(options.prompts.clone()),
+        };
         let series_range = calculate_series_range(
             all_patches,
             std::slice::from_ref(p),

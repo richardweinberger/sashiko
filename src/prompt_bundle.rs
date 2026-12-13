@@ -87,6 +87,25 @@ pub fn project_prompts_path(project: ProjectId) -> Result<PathBuf> {
     Ok(path)
 }
 
+/// The installed prompt directory of the project `project` layers its rules
+/// on, or `None` for a project that owns its workflow.
+///
+/// This always comes from the installed bundle. `--prompts` names the
+/// project's own directory, and the base is another project's.
+pub fn base_prompts_path(project: ProjectId) -> Result<Option<PathBuf>> {
+    let Some(base) = project.base_prompt_dir() else {
+        return Ok(None);
+    };
+    let path = install_prompt_bundle(false)?.join(base);
+    if !path.is_dir() {
+        anyhow::bail!(
+            "no base prompts for project {project}: expected a {base} directory in the prompt bundle at {}",
+            path.display()
+        );
+    }
+    Ok(Some(path))
+}
+
 /// Returns the compiled-in content of `kernel/severity.md`.
 pub fn kernel_severity_guide() -> &'static str {
     PROMPT_BUNDLE_FILES

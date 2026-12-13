@@ -143,6 +143,26 @@ impl ProjectId {
         }
     }
 
+    /// The prompt directory of the project whose review pipeline this project
+    /// runs on, if it layers its rules on another project's instead of owning
+    /// a workflow.
+    ///
+    /// Workflow includes resolve against this directory, and the project's own
+    /// [`ProjectId::prompt_dir`] becomes an overlay: its core guide and its
+    /// maintainer notes are added to the base project's.
+    pub fn base_prompt_dir(self) -> Option<&'static str> {
+        match self {
+            ProjectId::Linux
+            | ProjectId::Sashiko
+            | ProjectId::Gcc
+            | ProjectId::Qemu
+            | ProjectId::Zephyr
+            | ProjectId::E2fsprogs
+            | ProjectId::Llvm
+            | ProjectId::BinutilsGdb => None,
+        }
+    }
+
     /// Whether this project has a MAINTAINERS file worth indexing at startup.
     ///
     /// Indexing one is several seconds of work against a tree that may not have
