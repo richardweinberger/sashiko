@@ -1103,6 +1103,94 @@ mod tests {
         assert!(!select_maintainer_notes(&[prompts.as_path()], unrelated).contains(marker));
     }
 
+    #[test]
+    fn xenomai_notes_follow_the_target_of_the_patch() {
+        let prompts =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("projects/xenomai/prompts");
+        let titles = |diff: &str| select_maintainer_notes(&[prompts.as_path()], diff);
+        let diff = |path: &str, line: &str| {
+            format!(
+                "diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -0,0 +1 @@\n+{line}\n"
+            )
+        };
+        // (touched file, added line, a note that must load, one that must not)
+        let cases = [
+            (
+                "kernel/drivers/serial/16550A.c",
+                "int x;",
+                "Xenomai 3: RTDM Core and Drivers",
+                "libevl",
+            ),
+            (
+                "lib/cobalt/mutex.c",
+                "xnsynch_fast_owner_check(mutex_get_ownerp(mutex), cur); xnfree(p);",
+                "Xenomai 3: libcobalt",
+                "Xenomai 3: Cobalt Core",
+            ),
+            (
+                "kernel/cobalt/posix/mutex.c",
+                "int x;",
+                "Xenomai 3: Cobalt Core",
+                "Xenomai 3: libcobalt",
+            ),
+            (
+                "kernel/evl/thread.c",
+                "int x;",
+                "EVL Core",
+                "Xenomai 3: Cobalt Core",
+            ),
+            (
+                "evl/lib/mutex.c",
+                "int x;",
+                "libevl",
+                "Xenomai 3: libcobalt",
+            ),
+            // libevl carries a POSIX layer that shares its macro names with
+            // the libcobalt of Xenomai 3.
+            (
+                "cobalt/lib/mutex.c",
+                "COBALT_IMPL(int, pthread_mutex_lock, (pthread_mutex_t *mutex)) { return __RT(f()); }",
+                "libevl",
+                "Xenomai 3: libcobalt",
+            ),
+            (
+                "kernel/irq/pipeline.c",
+                "int x;",
+                "Dovetail: Interrupt Pipeline and Alternate Scheduling",
+                "EVL Core",
+            ),
+            // Out-of-band support in a regular driver is found by what the
+            // diff says, since the driver can be anywhere in the tree.
+            (
+                "drivers/spi/spidev.c",
+                ".oob_ioctl = spidev_oob_ioctl, evl_open_file(&spidev->efile, filp);",
+                "EVL: Drivers with Out-of-Band File Operations",
+                "libevl",
+            ),
+            (
+                "drivers/net/ethernet/intel/igb/igb_main.c",
+                "raw_spin_lock_irqsave(&hard_lock, flags); hard_local_irq_save();",
+                "Dovetail: Interrupt Pipeline and Alternate Scheduling",
+                "libevl",
+            ),
+        ];
+        for (path, line, wanted, unwanted) in cases {
+            let rendered = titles(&diff(path, line));
+            assert!(
+                rendered.contains(&format!("subsystem=\"{wanted}\"")),
+                "{path}: {wanted} not selected"
+            );
+            assert!(
+                !rendered.contains(&format!("subsystem=\"{unwanted}\"")),
+                "{path}: {unwanted} selected"
+            );
+            assert!(
+                rendered.contains("subsystem=\"Xenomai Ecosystem Conventions\""),
+                "{path}: the general note applies to every patch"
+            );
+        }
+    }
+
     fn write_note(dir: &std::path::Path, name: &str, title: &str, path: &str) {
         let notes = dir.join("maintainers");
         std::fs::create_dir_all(&notes).unwrap();
